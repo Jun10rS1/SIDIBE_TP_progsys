@@ -5,30 +5,31 @@
 
 1) Affichage d'un message d'acceille 
 
-on commence par faire afficher un message d'acceuille , pour cela on va define un message , et on vca faire un appel a write avec une fonction dislay_message a laauelle on fait ensuite appel dans notre main.
+Toutes les chaînes et tailles maximales sont définies via des constantes #define afin d'éviter les nombres magiques.
+
+display_message() encapsule l'appel système write() sur le descripteur STDOUT_FILENO (1), en calculant la longueur avec strnlen()
+
 
 2) Exécution de la commande saisie et retour au prompt (REPL : read–eval–print loop)
 
 
 Mise en place de la boucle REPL (Read – Eval – Print – Loop) dans le main() pour lire une commande simple (sans argument), l'exécuter et réafficher le prompt.
 
-Lecture (read_command) : Lecture sur l'entrée standard (STDIN_FILENO, descripteur 0) via read() en réservant 1 octet pour le caractère nul '\0'. Le retour à la ligne '\n' final est remplacé par '\0'.
+Lecture sur l'entrée standard (STDIN_FILENO, descripteur 0) via read() en réservant 1 octet pour le caractère nul '\0'. Le retour à la ligne '\n' final est remplacé par '\0'.
 
-Exécution (execute_command) :
+Ensuite on crée un processus fils avec fork().
 
-Création d'un processus fils avec fork().
+Dans le fils (pid == 0), on remplace l'image mémoire par la commande demandée via execlp() (qui recherche automatiquement l'exécutable dans la variable d'environnement PATH). En cas d'échec, perror("execlp") est affiché et le fils quitte avec EXIT_FAILURE.
 
-Dans le fils (pid == 0), remplacement de l'image mémoire par la commande demandée via execlp() (qui recherche automatiquement l'exécutable dans la variable d'environnement PATH). En cas d'échec, perror("execlp") est affiché et le fils quitte avec EXIT_FAILURE.
-
-Dans le père (pid > 0), attente de la fin du fils avec wait() pour synchroniser l'affichage du prompt et éviter les processus Zombis.
+Dans le père (pid > 0),on attent de la fin du fils avec wait() pour synchroniser l'affichage du prompt et éviter les processus Zombis.
 
 3) Gestion de la sortie du shell avec la commande “exit” ou un ctrl +d
 
 Le shell intercepte deux cas de sortie propre avant de lancer un processus fils, via la fonction is_exit_command() :
 
-Commande interne exit : Comparaison avec strncmp. Cette commande doit être traitée directement par le processus père pour fermer le shell.
+Commande interne exit : Comparaison avec strncmp. Cette commande est traitée directement par le processus père pour fermer le shell.
 
-Combinaison Ctrl+D  : Sur un terminal, Ctrl+D envoie une fin de flux, ce qui fait retourner 0 à l'appel système read(). Cela permet de distinguer Ctrl+D (bytes_read == 0) d'une simple ligne vide où l'utilisateur appuie sur Entrée qui est ignorée.
+Ctrl+D  : Sur un terminal, Ctrl+D envoie une fin de flux, ce qui fait retourner 0 à l'appel système read(). Cela permet de distinguer Ctrl+D (bytes_read == 0) d'une simple ligne vide où l'utilisateur appuie sur Entrée qui est ignorée.
 
 Dans les deux cas, le shell affiche Bye bye et quitte avec succès.
 
@@ -40,7 +41,7 @@ WIFEXITED(status) & WEXITSTATUS(status) : Si le fils s'est terminé normalement 
 
 WIFSIGNALED(status) & WTERMSIG(status) : Si le fils a été interrompu par un signal (testé avec cat tué via killall -9 cat, ou un ctrl+c), le prompt affiche sign:X (9 avec cat par exemple .
 
-Le formatage du prompt est effectué en mémoire de façon bornée avec snprintf(), puis affiché via display_message() (write()). Un drapeau has_status permet de conserver le prompt avant la toute première commande.
+Ensuite le formatage du prompt est effectué en mémoire avec snprintf(), puis affiché via display_message() (write()). Un drapeau has_status permet de conserver le prompt avant la toute première commande.
 
 5) Mesure du temps d’exécution de la commande en utilisant l’appel clock_gettime :
 
