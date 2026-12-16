@@ -74,7 +74,7 @@ ssize_t read_command(char *buffer, size_t max_size) {
 }
 
 /**
- on prend un tableau argv que l'on va remplir avec nos commande , chaque argument sera donc un indice du tableau et les espace sont remplacé par des /0 
+ on prend un tableau argv que l'on va remplir avec nos commande , chaque argument sera donc un indice du tableau et les espace sont remplacé par des /0 avec strtok 
  */
 int parse_command(char *command, char *argv[], int max_args) {
     int argc = 0;
