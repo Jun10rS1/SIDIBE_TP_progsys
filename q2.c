@@ -5,12 +5,16 @@
 #include <sys/wait.h>  // for wait()
 #include <unistd.h>    // for read(), write(), fork(), execlp(), STDIN_FILENO, STDOUT_FILENO
 
+// Define messages and maximum buffer sizes as constants to avoid magic numbers
 #define WELCOME_MSG "Bienvenue dans le Shell ENSEA.\nPour quitter, tapez 'exit'.\n"
 #define PROMPT "enseash % "
 #define MAX_MSG_LEN 256
 #define MAX_CMD_LEN 256
 
-
+/**
+ * Displays a message on standard output using the write() syscall.
+ * Uses strnlen() to safely compute the string length instead of printf().
+ */
 void display_message(const char *message) {
     size_t length = strnlen(message, MAX_MSG_LEN);
     if (write(STDOUT_FILENO, message, length) == -1) {
@@ -19,18 +23,22 @@ void display_message(const char *message) {
     }
 }
 
-
+/**
+ * Reads a command from standard input and removes the trailing newline character.
+ * Returns the length of the command, or 0 if EOF is reached.
+ */
 ssize_t read_command(char *buffer, size_t max_size) {
+    // Keep one byte reserved for the null terminator '\0'
     ssize_t bytes_read = read(STDIN_FILENO, buffer, max_size - 1);
     if (bytes_read == -1) {
         perror("read");
         exit(EXIT_FAILURE);
     }
     if (bytes_read == 0) {
-        return 0; 
+        return 0; // End of File (Ctrl+D)
     }
 
-
+    // Replace trailing newline with '\0' to form a valid C string
     if (buffer[bytes_read - 1] == '\n') {
         buffer[bytes_read - 1] = '\0';
         bytes_read--;
@@ -41,7 +49,10 @@ ssize_t read_command(char *buffer, size_t max_size) {
     return bytes_read;
 }
 
-
+/**
+ * Creates a child process to execute a simple command (no arguments)
+ * and waits for its termination in the parent process to prevent zombies.
+ */
 void execute_command(const char *command) {
     pid_t pid = fork();
     if (pid == -1) {
@@ -50,13 +61,13 @@ void execute_command(const char *command) {
     }
 
     if (pid == 0) {
-
+        // Child process: replace current process image with the requested command
         execlp(command, command, (char *)NULL);
-
+        // Only reached if execlp() fails (e.g., command not found)
         perror("execlp");
         exit(EXIT_FAILURE);
     } else {
-
+        // Parent process: wait for the child process to complete
         int status;
         if (wait(&status) == -1) {
             perror("wait");
@@ -70,12 +81,13 @@ int main(void) {
 
     display_message(WELCOME_MSG);
 
+    // Main REPL (Read-Eval-Print Loop)
     while (1) {
         display_message(PROMPT);
 
         ssize_t cmd_len = read_command(command, MAX_CMD_LEN);
         if (cmd_len == 0) {
-            continue; 
+            continue; // Ignore empty lines
         }
 
         execute_command(command);
